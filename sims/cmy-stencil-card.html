@@ -200,7 +200,7 @@ footer{color:var(--muted);font-size:12.5px;padding:18px 0 8px;text-align:center}
     </div>
   </main>
 
-  <footer>판 하나는 엽서 크기(148×105mm, A4를 4등분한 크기)로 인쇄돼요. A4 용지에 ‘실제 크기(100%)’로 인쇄하고, 두꺼운 종이나 OHP 필름을 쓰면 여러 번 찍어도 튼튼해요.</footer>
+  <footer>판 하나는 엽서 크기(104×153mm, 둥근 모서리)로 인쇄돼요. A4 용지에 ‘실제 크기(100%)’로 인쇄하고, 두꺼운 종이나 OHP 필름을 쓰면 여러 번 찍어도 튼튼해요.</footer>
 </div>
 
 <script>
@@ -210,7 +210,9 @@ const $ = s => document.querySelector(s);
 const PXS = 5;    // 판 미리보기 px/mm
 const PXP = 10;   // 인쇄용 px/mm (약 254dpi)
 const GAP = 2.5;  // 칸 사이 틈(다리) 너비, mm
-const CARD = { l:{w:148,h:105}, p:{w:105,h:148} };
+const CARD = { l:{w:153,h:104}, p:{w:104,h:153} }; // 엽서 실제 크기(mm)
+const CORNER = 5; // 엽서 둥근 모서리 반지름(mm)
+function roundRectPath(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 const INK = { C:[0,160,225], M:[230,0,126], Y:[255,225,0] };
 const CHS = ['Y','M','C'];
 const COLORS = [
@@ -514,7 +516,31 @@ function plateCanvas(sep, c, mode, cv){
     else col = [255,255,255];
     d[k]=col[0]; d[k+1]=col[1]; d[k+2]=col[2]; d[k+3]=255;
   }
-  ctx.putImageData(img,0,0); return cv;
+  ctx.putImageData(img,0,0);
+  plateMarks(ctx, sep, c);
+  return cv;
+}
+// 판 구석에 'Y판 ①' 같은 표시를 인쇄해서, 오려 낸 뒤에도 어느 판인지 알 수 있게 한다.
+// 구멍과 겹치지 않는 구석을 골라 두 군데(대각선)에 넣는다.
+const PLATE_NAME = { Y:['Y판','노랑','①',[255,225,0]], M:['M판','마젠타','②',[230,0,126]], C:['C판','시안','③',[0,160,225]] };
+function plateMarks(ctx, sep, c){
+  const {W,H} = sep, m = sep.masks[c], px = W / (W > H ? CARD.l.w : CARD.p.w);
+  const [nm, kname, ord, rgb] = PLATE_NAME[c];
+  const text = `${nm} ${ord} ${kname}`, fs = 3.0*px;
+  ctx.save(); ctx.font = `700 ${fs}px 'IBM Plex Sans KR','Malgun Gothic',sans-serif`;
+  const tw = ctx.measureText(text).width, rr = 1.7*px, bw = rr*2 + 1.2*px + tw, bh = 4.0*px;
+  const inset = (CORNER + 2)*px, edge = 1.2*px;
+  const spots = { tl:[inset, edge], br:[W-inset-bw, H-edge-bh], tr:[W-inset-bw, edge], bl:[inset, H-edge-bh] };
+  const clear = ([x0,y0]) => { const pad = Math.round(0.8*px);
+    for(let y=Math.max(0,Math.floor(y0)-pad); y<Math.min(H,Math.ceil(y0+bh)+pad); y++) for(let x=Math.max(0,Math.floor(x0)-pad); x<Math.min(W,Math.ceil(x0+bw)+pad); x++) if(m[y*W+x]) return false;
+    return true; };
+  const order = [['tl','br'],['tr','bl'],['tl','tr'],['bl','br']];
+  let pick = order.find(([a,b]) => clear(spots[a]) && clear(spots[b])) || [['tl','br','tr','bl'].find(k => clear(spots[k])) || 'tl'];
+  for(const k of pick){ const [x0,y0] = spots[k], cy = y0 + bh/2;
+    ctx.fillStyle = `rgb(${rgb.join(',')})`; ctx.beginPath(); ctx.arc(x0+rr, cy, rr, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#1d1b21'; ctx.lineWidth = Math.max(1, 0.15*px); ctx.stroke();
+    ctx.fillStyle = '#1d1b21'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(text, x0 + rr*2 + 1.2*px, cy + 0.1*px); }
+  ctx.restore();
 }
 function previewCanvas(sep, cv){ // 세 판을 곱하기로 겹친 결과 + 손으로 꾸밀 칸은 회색 점선 테두리
   const {W,H,free} = sep; cv = cv || document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -539,6 +565,7 @@ function sizeStage(){
   const {w,h} = CARD[state.o], ar = w/h;
   stage.style.aspectRatio = `${w} / ${h}`;
   stage.style.width = `min(100%, calc(66vh * ${ar.toFixed(4)}))`;
+  stage.style.borderRadius = `${(CORNER/w*100).toFixed(2)}% / ${(CORNER/h*100).toFixed(2)}%`;
   const rect = stage.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
   const cw = Math.max(50, Math.round(rect.width*dpr)), px = cw / w;
   if(stage.width !== cw){ stage.width = cw; stage.height = Math.round(h*px); }
@@ -569,10 +596,10 @@ function drawStage(){
   // 안전선 (가장자리 4mm)
   const {w,h} = CARD[state.o];
   ctx.save(); ctx.strokeStyle = '#cfc8b8'; ctx.lineWidth = Math.max(1, px*0.3); ctx.setLineDash([px*2, px*1.5]);
-  ctx.strokeRect(4*px, 4*px, (w-8)*px, (h-8)*px); ctx.restore();
+  roundRectPath(ctx, 4*px, 4*px, (w-8)*px, (h-8)*px, Math.max(1,(CORNER-4))*px); ctx.stroke(); ctx.restore();
   const painted = Object.keys(cols).length;
   $('#cellInfo').innerHTML = `칸 <b>${view.n}</b>개 중 <b>${painted}</b>개 칠함`;
-  $('#cardSize').textContent = `${w} × ${h} mm 엽서 · 점선 안쪽에 두면 안전해요`;
+  $('#cardSize').textContent = `${w} × ${h} mm 엽서 (모서리 둥긂) · 점선 안쪽에 두면 안전해요`;
 }
 function cellAt(e){
   if(!view) return -1;
@@ -697,7 +724,7 @@ function updatePlates(){
 function changed(){ schedulePlates(); saveDraft(); $('#submitMsg').textContent = ''; }
 
 /* ---------- 인쇄용 PDF (A4 210×297mm, 2쪽) ---------- */
-const A4W = 210, A4H = 297, MX = (A4W-148)/2; // 좌우 31mm 여백
+const A4W = 210, A4H = 297, CW = CARD.l.w, CH = CARD.l.h, MX = (A4W-CW)/2; // 판은 실제 크기 153×104mm, 좌우 28.5mm 여백
 const FONT = "'IBM Plex Sans KR','Malgun Gothic',sans-serif";
 function cropMarks(ctx, x, y, w, h, P){
   ctx.strokeStyle = '#000'; ctx.lineWidth = 0.25*P; ctx.beginPath();
@@ -709,18 +736,18 @@ function cropMarks(ctx, x, y, w, h, P){
   ctx.stroke();
 }
 function placeSlot(ctx, img, slotY, opt, portrait, P){
-  const fw = 148*P, fh = 105*P, fx = MX*P, fy = slotY*P;
+  const fw = CW*P, fh = CH*P, fx = MX*P, fy = slotY*P;
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   ctx.fillStyle = '#1d1b21'; ctx.font = `700 ${4.3*P}px ${FONT}`; ctx.fillText(opt.label, fx + 3*P, fy - 3.2*P);
   ctx.fillStyle = '#555'; ctx.font = `400 ${3*P}px ${FONT}`;
   ctx.fillText(opt.sub, fx+fw-3*P-ctx.measureText(opt.sub).width, fy - 3.2*P);
   if(portrait){ ctx.save(); ctx.translate(fx, fy+fh); ctx.rotate(-Math.PI/2); ctx.drawImage(img, 0, 0, fh, fw); ctx.restore(); } // 엽서 위쪽이 왼쪽으로
   else ctx.drawImage(img, fx, fy, fw, fh);
-  ctx.strokeStyle = opt.frame; ctx.lineWidth = 0.3*P; ctx.strokeRect(fx, fy, fw, fh);
+  ctx.strokeStyle = opt.frame; ctx.lineWidth = 0.3*P; roundRectPath(ctx, fx, fy, fw, fh, CORNER*P); ctx.stroke(); // 둥근 모서리 재단선
   cropMarks(ctx, fx, fy, fw, fh, P);
   if(opt.letter){
-    ctx.save(); ctx.fillStyle = opt.letterColor; ctx.beginPath(); ctx.arc(15*P, fy+fh/2, 8*P, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#1d1b21'; ctx.font = `700 ${9*P}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(opt.letter, 15*P, fy+fh/2+0.4*P); ctx.restore();
+    ctx.save(); ctx.fillStyle = opt.letterColor; ctx.beginPath(); ctx.arc(12*P, fy+fh/2, 6.5*P, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#1d1b21'; ctx.font = `700 ${7.5*P}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(opt.letter, 12*P, fy+fh/2+0.4*P); ctx.restore();
   }
   if(portrait){
     ctx.save(); ctx.translate(fx - 3.5*P, fy + fh/2); ctx.rotate(-Math.PI/2);
@@ -734,9 +761,9 @@ function pageHeader(ctx, d, pg, P){
   ctx.fillStyle = '#1d1b21'; ctx.font = `700 ${5.4*P}px ${FONT}`; ctx.fillText(d.n, MX*P, 15*P);
   ctx.fillStyle = '#555'; ctx.font = `400 ${3.3*P}px ${FONT}`;
   const t = `CMY 스텐실 엽서 · ${TPL[d.t].name} · ${pg}/2쪽`; ctx.fillText(t, (A4W-MX)*P - ctx.measureText(t).width, 15*P);
-  ctx.fillStyle = '#ffe100'; ctx.fillRect(MX*P, 18*P, 148/3*P, 1*P);
-  ctx.fillStyle = '#e6007e'; ctx.fillRect((MX+148/3)*P, 18*P, 148/3*P, 1*P);
-  ctx.fillStyle = '#00a0e1'; ctx.fillRect((MX+296/3)*P, 18*P, 148/3*P, 1*P);
+  ctx.fillStyle = '#ffe100'; ctx.fillRect(MX*P, 18*P, CW/3*P, 1*P);
+  ctx.fillStyle = '#e6007e'; ctx.fillRect((MX+CW/3)*P, 18*P, CW/3*P, 1*P);
+  ctx.fillStyle = '#00a0e1'; ctx.fillRect((MX+CW*2/3)*P, 18*P, CW/3*P, 1*P);
 }
 function pageFooter(ctx, lines, P){
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
@@ -748,8 +775,8 @@ function buildPages(d){
   const sub = portrait ? '세로 엽서 · 왼쪽이 엽서 위쪽' : '회색 부분을 오려내세요';
   const anyIsl = CHS.some(c => sep.info[c].islands);
   const foot = [
-    {t:'· 오리기 전에 판 뒷면에 Y·M·C를 적어 두세요.'},
-    {t:'· 바깥 테두리선을 따라 자르면 엽서와 모서리를 맞춰 찍을 수 있어요.'},
+    {t:'· 판 구석에 ‘Y판 ①’처럼 이름이 찍혀 있어서, 오린 뒤에도 어느 판인지 알 수 있어요.'},
+    {t:'· 둥근 테두리선을 따라 자르면 엽서(104×153mm)와 크기·모서리가 딱 맞아요.'},
     {t:'· 앞 판의 물감이 마른 뒤에 다음 판을 찍어요. (Y → M → C)'},
     {t:'· 회색 점선 칸과 빈 곳은 다 찍은 뒤 사인펜·색연필로 꾸며요.'},
     {t:'· 노랑+마젠타=빨강 · 노랑+시안=초록 · 마젠타+시안=파랑 · 셋 다=검정', b:1},
