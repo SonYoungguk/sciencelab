@@ -200,7 +200,7 @@ footer{color:var(--muted);font-size:12.5px;padding:18px 0 8px;text-align:center}
     </div>
   </main>
 
-  <footer>판 하나는 엽서 크기(104×153mm, 둥근 모서리)로 인쇄돼요. A4 용지에 ‘실제 크기(100%)’로 인쇄하고, 두꺼운 종이나 OHP 필름을 쓰면 여러 번 찍어도 튼튼해요.</footer>
+  <footer>판 하나는 엽서 크기(104×153mm, 둥근 모서리)로 인쇄돼요. A4 용지에 ‘실제 크기(100%)’로 인쇄하고, 판은 투명 파일에 대고 오리면 잉크가 스며들지 않고, 프린터 리필 잉크는 화장솜에 적셔 잉크 패드로 쓰면 번지지 않아요.</footer>
 </div>
 
 <script>
@@ -767,30 +767,31 @@ function pageHeader(ctx, d, pg, P){
 }
 function pageFooter(ctx, lines, P){
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  ctx.strokeStyle = '#bbb'; ctx.lineWidth = 0.2*P; ctx.beginPath(); ctx.moveTo(MX*P, 267*P); ctx.lineTo((A4W-MX)*P, 267*P); ctx.stroke();
-  lines.forEach((l,i) => { ctx.fillStyle = l.c || '#333'; ctx.font = `${l.b?700:400} ${3.1*P}px ${FONT}`; ctx.fillText(l.t, MX*P, (272 + i*4.7)*P); });
+  ctx.strokeStyle = '#bbb'; ctx.lineWidth = 0.2*P; ctx.beginPath(); ctx.moveTo(MX*P, 261*P); ctx.lineTo((A4W-MX)*P, 261*P); ctx.stroke();
+  lines.forEach((l,i) => { ctx.fillStyle = l.c || '#333'; ctx.font = `${l.b?700:400} ${3.0*P}px ${FONT}`; ctx.fillText(l.t, MX*P, (266 + i*4.4)*P); });
 }
 function buildPages(d){
   const P = PXP, sep = separate(d, P), portrait = d.o === 'p';
   const sub = portrait ? '세로 엽서 · 왼쪽이 엽서 위쪽' : '회색 부분을 오려내세요';
   const anyIsl = CHS.some(c => sep.info[c].islands);
   const foot = [
-    {t:'· 판 구석에 ‘Y판 ①’처럼 이름이 찍혀 있어서, 오린 뒤에도 어느 판인지 알 수 있어요.'},
-    {t:'· 둥근 테두리선을 따라 자르면 엽서(104×153mm)와 크기·모서리가 딱 맞아요.'},
-    {t:'· 앞 판의 물감이 마른 뒤에 다음 판을 찍어요. (Y → M → C)'},
-    {t:'· 회색 점선 칸과 빈 곳은 다 찍은 뒤 사인펜·색연필로 꾸며요.'},
+    {t:'· 판 구석의 ‘Y판 ①’ 표시로 어느 판인지 알 수 있어요. 둥근 테두리선을 따라 자르면 엽서와 딱 맞아요.'},
+    {t:'· 투명 파일을 판 위에 대고 회색 칸을 오려요. 찍을 때는 마스킹테이프로 네 모서리를 엽서에 붙여요.'},
+    {t:'· 화장솜에 잉크를 적신 통(잉크 패드)에서 스펀지로 조금만 묻히고, 신문지에 한 번 덜어 내요.'},
+    {t:'· 문지르지 말고 위에서 톡톡! Y → M → C 순서로, 앞 색이 마른 뒤에 다음 판을 찍어요.'},
+    {t:'· 회색 점선 칸과 빈 곳은 다 찍은 뒤 사인펜·색연필로 꾸며요. (장갑·앞치마·신문지 준비)'},
     {t:'· 노랑+마젠타=빨강 · 노랑+시안=초록 · 마젠타+시안=파랑 · 셋 다=검정', b:1},
   ];
   if(anyIsl) foot.push({t:'· 빨간 빗금은 오리면 떨어져 나가는 조각이에요. 가는 다리를 남기고 오리세요.', c:'#d1342f'});
   const [c1,x1] = newPage(P);
   pageHeader(x1, d, 1, P);
-  placeSlot(x1, plateCanvas(sep,'Y','print'), 32, {label:`① Y판 · 노랑 · 첫 번째로 찍기 (구멍 ${sep.info.Y.holes}개)`, sub, frame:'#000', letter:'Y', letterColor:'#ffe100'}, portrait, P);
-  placeSlot(x1, plateCanvas(sep,'M','print'), 152, {label:`② M판 · 마젠타 · 두 번째로 찍기 (구멍 ${sep.info.M.holes}개)`, sub, frame:'#000', letter:'M', letterColor:'#f59ac8'}, portrait, P);
+  placeSlot(x1, plateCanvas(sep,'Y','print'), 30, {label:`① Y판 · 노랑 · 첫 번째로 찍기 (구멍 ${sep.info.Y.holes}개)`, sub, frame:'#000', letter:'Y', letterColor:'#ffe100'}, portrait, P);
+  placeSlot(x1, plateCanvas(sep,'M','print'), 146, {label:`② M판 · 마젠타 · 두 번째로 찍기 (구멍 ${sep.info.M.holes}개)`, sub, frame:'#000', letter:'M', letterColor:'#f59ac8'}, portrait, P);
   pageFooter(x1, foot, P);
   const [c2,x2] = newPage(P);
   pageHeader(x2, d, 2, P);
-  placeSlot(x2, plateCanvas(sep,'C','print'), 32, {label:`③ C판 · 시안 · 세 번째로 찍기 (구멍 ${sep.info.C.holes}개)`, sub, frame:'#000', letter:'C', letterColor:'#8fd3f2'}, portrait, P);
-  placeSlot(x2, previewCanvas(sep), 152, {label:'완성 예상 모습 (오리지 마세요)', sub: portrait ? '회색 점선 칸은 손으로 꾸미기 · 왼쪽이 위' : '회색 점선 칸은 손으로 꾸미기', frame:'#999'}, portrait, P);
+  placeSlot(x2, plateCanvas(sep,'C','print'), 30, {label:`③ C판 · 시안 · 세 번째로 찍기 (구멍 ${sep.info.C.holes}개)`, sub, frame:'#000', letter:'C', letterColor:'#8fd3f2'}, portrait, P);
+  placeSlot(x2, previewCanvas(sep), 146, {label:'완성 예상 모습 (오리지 마세요)', sub: portrait ? '회색 점선 칸은 손으로 꾸미기 · 왼쪽이 위' : '회색 점선 칸은 손으로 꾸미기', frame:'#999'}, portrait, P);
   pageFooter(x2, foot, P);
   return [c1, c2];
 }
