@@ -101,6 +101,13 @@ header p{margin:3px 0 0;color:var(--muted);font-size:14px;max-width:72ch}
 /* 판 미리보기 */
 .plates{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .plate figure{margin:0}
+[hidden]{display:none!important}
+.modeseg{margin:0 0 6px}
+.plates.one{grid-template-columns:repeat(6,1fr)}
+.plates.one .plate{grid-column:span 3}
+.plates.one .plate.g{grid-column:span 2}
+.plates.one .plate.g figcaption{font-size:12px}
+.plates.one .plate.g .chip{margin-left:0}
 .plate canvas{width:100%;display:block;border:1px solid var(--line);border-radius:4px;background:#fff}
 .plate figcaption{display:flex;align-items:center;gap:6px;font-size:13px;margin-top:4px;flex-wrap:wrap}
 .dot{width:11px;height:11px;border-radius:50%;flex:none}
@@ -177,20 +184,32 @@ footer{color:var(--muted);font-size:12.5px;padding:18px 0 8px;text-align:center}
     <div class="stack side-r">
       <section class="box" aria-labelledby="h-plates">
         <h2 id="h-plates"><span class="num">3</span>스텐실 판 <small>저절로 나눠져요</small></h2>
-        <div class="plates">
+        <div class="seg modeseg" role="group" aria-label="판 만드는 방법">
+          <button type="button" id="modeThree" aria-pressed="true">판 3장</button>
+          <button type="button" id="modeOne" aria-pressed="false">판 1장 + 테이프</button>
+        </div>
+        <p class="hint" id="modeHint" style="margin:0 0 10px"></p>
+        <div class="plates" id="platesThree">
           <div class="plate"><figure><canvas id="cvPrev"></canvas><figcaption>완성 예상 모습</figcaption></figure></div>
           <div class="plate"><figure><canvas id="cvY"></canvas><figcaption><span class="dot" style="background:var(--y)"></span>① Y판 <span class="chip" id="chipY"></span></figcaption></figure></div>
           <div class="plate"><figure><canvas id="cvM"></canvas><figcaption><span class="dot" style="background:var(--m)"></span>② M판 <span class="chip" id="chipM"></span></figcaption></figure></div>
           <div class="plate"><figure><canvas id="cvC"></canvas><figcaption><span class="dot" style="background:var(--c)"></span>③ C판 <span class="chip" id="chipC"></span></figcaption></figure></div>
         </div>
-        <p class="order">찍는 순서 <b>Y</b> → <b>M</b> → <b>C</b> · 판의 색칠된 구멍을 오려내요</p>
+        <div class="plates one" id="platesOne" hidden>
+          <div class="plate"><figure><canvas id="cvPrev1"></canvas><figcaption>완성 예상 모습 (칸 번호)</figcaption></figure></div>
+          <div class="plate"><figure><canvas id="cvA"></canvas><figcaption><span class="dot" style="background:conic-gradient(var(--y) 0 33%,var(--m) 0 66%,var(--c) 0)"></span>전체 판 <span class="chip" id="chipA"></span></figcaption></figure></div>
+          <div class="plate g"><figure><canvas id="cvGY"></canvas><figcaption><span class="dot" style="background:var(--y)"></span>① 노랑 찍기 <span class="chip" id="chipGY"></span></figcaption></figure></div>
+          <div class="plate g"><figure><canvas id="cvGM"></canvas><figcaption><span class="dot" style="background:var(--m)"></span>② 마젠타 찍기 <span class="chip" id="chipGM"></span></figcaption></figure></div>
+          <div class="plate g"><figure><canvas id="cvGC"></canvas><figcaption><span class="dot" style="background:var(--c)"></span>③ 시안 찍기 <span class="chip" id="chipGC"></span></figcaption></figure></div>
+        </div>
+        <p class="order" id="orderLine">찍는 순서 <b>Y</b> → <b>M</b> → <b>C</b> · 판의 색칠된 구멍을 오려내요</p>
       </section>
 
       <section class="box" aria-labelledby="h-submit">
         <h2 id="h-submit"><span class="num">4</span>PDF로 저장해서 제출</h2>
         <ol class="steps">
           <li>번호와 이름을 적어요.</li>
-          <li><b>PDF 저장</b>을 누르면 판 3장이 실제 크기로 담긴 2쪽짜리 파일이 저장돼요.</li>
+          <li><b>PDF 저장</b>을 누르면 판이 실제 크기로 담긴 2쪽짜리 파일이 저장돼요. (위에서 고른 판 방식대로)</li>
           <li>저장된 PDF를 <b>클래스룸 과제</b>에 올려요.</li>
         </ol>
         <div class="field"><label for="nameIn">번호와 이름</label><input id="nameIn" type="text" maxlength="20" placeholder="예: 12번 김하늘" autocomplete="off"></div>
@@ -404,12 +423,12 @@ function defaultColors(tk, pi){
 
 /* ---------- 상태 ---------- */
 const DRAFT_KEY = 'cmy-postcard-draft-v5';
-let state = { v:4, n:'', t:'tree', p:0, o:'p', size:92, pos:[1,1], col:{} };
+let state = { v:4, n:'', t:'tree', p:0, o:'p', size:92, pos:[1,1], col:{}, mode:'three' }; // mode: 'three' 판 3장 / 'one' 판 1장 + 테이프
 const ckey = () => state.t + state.p;
 function colorsNow(){ const k = ckey(); if(!state.col[k]) state.col[k] = defaultColors(state.t, state.p); return state.col[k]; }
 function sanitize(j){
   if(!j || j.v !== 4) return null;
-  const s = { v:4, n:String(j.n||'').slice(0,20), t: TPL[j.t] ? j.t : 'tree', p:0, o: j.o === 'l' ? 'l' : 'p', size:92, pos:[1,1], col:{} };
+  const s = { v:4, n:String(j.n||'').slice(0,20), t: TPL[j.t] ? j.t : 'tree', p:0, o: j.o === 'l' ? 'l' : 'p', size:92, pos:[1,1], col:{}, mode: j.mode === 'one' ? 'one' : 'three' };
   s.p = clamp(Math.round(Number(j.p)||0), 0, TPL[s.t].pats.length-1);
   s.size = clamp(Math.round(Number(j.size)||92), 65, 100);
   if(Array.isArray(j.pos)) s.pos = [clamp(Math.round(+j.pos[0]||0),0,2), clamp(Math.round(+j.pos[1]||0),0,2)];
@@ -499,13 +518,26 @@ function separate(d, px){
     const map = new Uint8Array(N); for(const comp of isl) for(const j of comp) map[j] = 1;
     masks[c] = m; info[c] = {map, islands:isl.length, empty:!any, holes: any ? countHoles(m,W,H,Math.round(1.5*px*px)) : 0};
   }
-  return {W,H,masks,info,free,cell};
+  // 판 1장 방식: 칠한 칸을 모두 뚫은 '전체 판'
+  { const m = new Uint8Array(N); let any = 0;
+    for(let i=0;i<N;i++){ const o = cell[i]; if(o >= 0 && has[o].any){ m[i] = 1; any = 1; } }
+    if(any) addBridges(m,W,H,px,minArea);
+    const isl = any ? islandsOf(m,W,H,minArea).comps : [];
+    const map = new Uint8Array(N); for(const comp of isl) for(const j of comp) map[j] = 1;
+    masks.A = m; info.A = {map, islands:isl.length, empty:!any, holes: any ? countHoles(m,W,H,Math.round(1.5*px*px)) : 0}; }
+  // 칠한 칸 번호(1부터)와 번호를 쓸 자리(칸의 가장 안쪽 점), 색마다 열 칸·가릴 칸
+  const present = new Uint8Array(r.n); for(let i=0;i<N;i++) if(cell[i] >= 0) present[cell[i]] = 1;
+  const pl = placement(d), refs = refCells(d.t, d.p), nums = [];
+  for(let i=0;i<r.n;i++) if(has[i].any && present[i]) nums.push({i, n:nums.length+1, x:(pl.x0+refs[i].rep[0]*pl.s)*px, y:(pl.y0+refs[i].rep[1]*pl.s)*px, col:cols[i]});
+  const pass = {};
+  for(const c of CHS){ pass[c] = {open: nums.filter(q => has[q.i][c]).map(q => q.n), tape: nums.filter(q => !has[q.i][c]).map(q => q.n)}; }
+  return {W,H,px,masks,info,free,cell,nums,pass,cols,has};
 }
 function plateCanvas(sep, c, mode, cv){
   const {W,H} = sep; cv = cv || document.createElement('canvas'); cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d'), img = ctx.createImageData(W,H), d = img.data;
   const m = sep.masks[c], isl = sep.info[c].map, e = mode === 'print' ? 2 : 1; // 인쇄 경계선 2px = 0.2mm
-  const fill = mode === 'print' ? [212,212,212] : INK[c].map(v => Math.round(255 - (255-v)*0.55));
+  const fill = mode === 'print' ? [212,212,212] : (c === 'A' ? [196,191,182] : INK[c].map(v => Math.round(255 - (255-v)*0.55)));
   const edge = mode === 'print' ? [25,25,25] : [40,38,45];
   for(let y=0;y<H;y++) for(let x=0;x<W;x++){
     const i = y*W+x, k = i*4; let col;
@@ -522,13 +554,13 @@ function plateCanvas(sep, c, mode, cv){
 }
 // 판 구석에 'Y판 ①' 같은 표시를 인쇄해서, 오려 낸 뒤에도 어느 판인지 알 수 있게 한다.
 // 구멍과 겹치지 않는 구석을 골라 두 군데(대각선)에 넣는다.
-const PLATE_NAME = { Y:['Y판','노랑','①',[255,225,0]], M:['M판','마젠타','②',[230,0,126]], C:['C판','시안','③',[0,160,225]] };
+const PLATE_NAME = { Y:['Y판','노랑','①',[255,225,0]], M:['M판','마젠타','②',[230,0,126]], C:['C판','시안','③',[0,160,225]], A:['전체 판','Y·M·C 모두','',null] };
 function plateMarks(ctx, sep, c){
   const {W,H} = sep, m = sep.masks[c], px = W / (W > H ? CARD.l.w : CARD.p.w);
   const [nm, kname, ord, rgb] = PLATE_NAME[c];
-  const text = `${nm} ${ord} ${kname}`, fs = 3.0*px;
+  const text = ord ? `${nm} ${ord} ${kname}` : `${nm} · ${kname}`, fs = 3.0*px;
   ctx.save(); ctx.font = `700 ${fs}px 'IBM Plex Sans KR','Malgun Gothic',sans-serif`;
-  const tw = ctx.measureText(text).width, rr = 1.7*px, bw = rr*2 + 1.2*px + tw, bh = 4.0*px;
+  const tw = ctx.measureText(text).width, rr = 1.7*px, dw = rgb ? rr*2 : rr*4.4, bw = dw + 1.2*px + tw, bh = 4.0*px;
   const inset = (CORNER + 2)*px, edge = 1.2*px;
   const spots = { tl:[inset, edge], br:[W-inset-bw, H-edge-bh], tr:[W-inset-bw, edge], bl:[inset, H-edge-bh] };
   const clear = ([x0,y0]) => { const pad = Math.round(0.8*px);
@@ -537,12 +569,13 @@ function plateMarks(ctx, sep, c){
   const order = [['tl','br'],['tr','bl'],['tl','tr'],['bl','br']];
   let pick = order.find(([a,b]) => clear(spots[a]) && clear(spots[b])) || [['tl','br','tr','bl'].find(k => clear(spots[k])) || 'tl'];
   for(const k of pick){ const [x0,y0] = spots[k], cy = y0 + bh/2;
-    ctx.fillStyle = `rgb(${rgb.join(',')})`; ctx.beginPath(); ctx.arc(x0+rr, cy, rr, 0, Math.PI*2); ctx.fill();
-    ctx.strokeStyle = '#1d1b21'; ctx.lineWidth = Math.max(1, 0.15*px); ctx.stroke();
-    ctx.fillStyle = '#1d1b21'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(text, x0 + rr*2 + 1.2*px, cy + 0.1*px); }
+    const dots = rgb ? [[x0+rr, rgb, rr]] : [[x0+rr*0.75, INK.Y, rr*0.75], [x0+rr*2.2, INK.M, rr*0.75], [x0+rr*3.65, INK.C, rr*0.75]];
+    for(const [dx, cc, r0] of dots){ ctx.fillStyle = `rgb(${cc.join(',')})`; ctx.beginPath(); ctx.arc(dx, cy, r0, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#1d1b21'; ctx.lineWidth = Math.max(1, 0.15*px); ctx.stroke(); }
+    ctx.fillStyle = '#1d1b21'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText(text, x0 + dw + 1.2*px, cy + 0.1*px); }
   ctx.restore();
 }
-function previewCanvas(sep, cv){ // 세 판을 곱하기로 겹친 결과 + 손으로 꾸밀 칸은 회색 점선 테두리
+function previewCanvas(sep, cv, withNums){ // 세 판을 곱하기로 겹친 결과 + 손으로 꾸밀 칸은 회색 점선 테두리
   const {W,H,free} = sep; cv = cv || document.createElement('canvas'); cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d'), img = ctx.createImageData(W,H), d = img.data;
   const mc = sep.masks.C, mm = sep.masks.M, my = sep.masks.Y, e = Math.max(1, Math.round(W/600));
@@ -555,7 +588,46 @@ function previewCanvas(sep, cv){ // 세 판을 곱하기로 겹친 결과 + 손�
       if(ed && ((x+y) >> (e+1)) % 2 === 0){ r=150; g=146; b=138; } }
     d[k]=r; d[k+1]=g; d[k+2]=b; d[k+3]=255;
   }
-  ctx.putImageData(img,0,0); return cv;
+  ctx.putImageData(img,0,0);
+  if(withNums) drawNums(ctx, sep, withNums);
+  return cv;
+}
+// 칸 번호: 흰 동그라미 안에 숫자. o.r = 반지름(mm), o.rot = 글자를 미리 돌려 둘 각도(판을 돌려 넣을 때 똑바로 보이게)
+function drawNums(ctx, sep, o){
+  const px = sep.px, r = o.r*px, rot = o.rot || 0;
+  ctx.save(); ctx.font = `700 ${r*1.2}px 'IBM Plex Sans KR','Malgun Gothic',sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for(const q of sep.nums){
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#1d1b21'; ctx.lineWidth = Math.max(1, r*0.12); ctx.stroke();
+    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(rot);
+    ctx.fillStyle = '#1d1b21'; ctx.fillText(String(q.n), 0, r*0.06); ctx.restore();
+  }
+  ctx.restore();
+}
+// 판 1장 방식의 색별 안내도: 이 색을 찍을 때 열어 둘 칸(잉크색)과 테이프로 가릴 칸(빗금)
+function guideCanvas(sep, c, nums, cv){
+  const {W,H,cell,has,px} = sep; cv = cv || document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(W,H), d = img.data;
+  const open = INK[c].map(v => Math.round(255 - (255-v)*0.6)), e = Math.max(1, Math.round(px*0.22));
+  const per = Math.max(4, Math.round(1.8*px)), lw = Math.max(1, Math.round(0.55*px));
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const i = y*W+x, k = i*4, o = cell[i]; let col = [255,255,255];
+    if(o >= 0){
+      let ed = false; for(let q=1;q<=e && !ed;q++) ed = x-q<0 || x+q>=W || y-q<0 || y+q>=H || cell[i-q]!==o || cell[i+q]!==o || cell[i-q*W]!==o || cell[i+q*W]!==o;
+      if(!has[o].any) col = ed && ((x+y)>>2)%2 === 0 ? [175,170,160] : [255,255,255];        // 칠하지 않은 칸: 오리지 않음
+      else if(has[o][c]) col = ed ? [29,27,33] : open;                                     // 열어 두고 찍는 칸
+      else col = ed ? [29,27,33] : (((x - y) % per + per) % per < lw ? [120,115,106] : [232,228,220]); // 테이프로 가리는 칸
+    }
+    d[k]=col[0]; d[k+1]=col[1]; d[k+2]=col[2]; d[k+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  drawNums(ctx, sep, nums);
+  if(!sep.pass[c].open.length){ // 이 색이 들어간 칸이 없으면
+    ctx.save(); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#1d1b21'; ctx.font = `700 ${7*px}px 'IBM Plex Sans KR','Malgun Gothic',sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('이 색은 찍지 않아요', W/2, H/2); ctx.restore();
+  }
+  return cv;
 }
 
 /* ---------- 편집 화면 (캔버스) ---------- */
@@ -710,11 +782,34 @@ function chip(id, inf){
   else if(inf.islands){ c.className = 'chip bad'; c.textContent = `빠지는 조각 ${inf.islands}개`; c.title = ''; }
   else { c.className = 'chip ok'; c.textContent = `구멍 ${inf.holes}개`; c.title = '오려낼 구멍 수'; }
 }
+const KNAME = {Y:'노랑', M:'마젠타', C:'시안'};
+function renderMode(){
+  const one = state.mode === 'one';
+  $('#modeThree').setAttribute('aria-pressed', !one); $('#modeOne').setAttribute('aria-pressed', one);
+  $('#platesThree').hidden = one; $('#platesOne').hidden = !one;
+  $('#modeHint').textContent = one
+    ? '칠한 칸을 모두 뚫은 판 1장만 오려요. 색마다 안내도의 빗금 칸을 테이프로 가리고 찍어요.'
+    : '색마다 판을 1장씩, 모두 3장 오려요. 판을 바꿔 가며 찍어요.';
+  $('#orderLine').innerHTML = one
+    ? '찍는 순서 <b>Y</b> → <b>M</b> → <b>C</b> · 빗금 칸은 가리고, 열린 칸만 찍어요'
+    : '찍는 순서 <b>Y</b> → <b>M</b> → <b>C</b> · 판의 색칠된 구멍을 오려내요';
+}
 function updatePlates(){
   const sep = separate(state, PXS); lastSep = sep;
-  previewCanvas(sep, $('#cvPrev'));
+  renderMode();
   let total = 0;
-  for(const c of CHS){ plateCanvas(sep, c, 'screen', $('#cv'+c)); chip('#chip'+c, sep.info[c]); total += sep.info[c].holes; }
+  if(state.mode === 'one'){
+    previewCanvas(sep, $('#cvPrev1'), {r:3.4});
+    plateCanvas(sep, 'A', 'screen', $('#cvA')); chip('#chipA', sep.info.A); total = sep.info.A.holes;
+    for(const c of CHS){ guideCanvas(sep, c, {r:6}, $('#cvG'+c));
+      const g = $('#chipG'+c), ps = sep.pass[c];
+      if(!sep.nums.length){ g.className = 'chip none'; g.textContent = '칠한 칸 없음'; }
+      else if(!ps.open.length){ g.className = 'chip none'; g.textContent = '찍지 않음'; }
+      else { g.className = 'chip ok'; g.textContent = ps.tape.length ? `가릴 칸 ${ps.tape.length}개` : '가릴 칸 없음'; } }
+  } else {
+    previewCanvas(sep, $('#cvPrev'));
+    for(const c of CHS){ plateCanvas(sep, c, 'screen', $('#cv'+c)); chip('#chip'+c, sep.info[c]); total += sep.info[c].holes; }
+  }
   const w = $('#warnLine');
   if(total === 0) w.textContent = '아직 칠한 칸이 없어요. 색을 고르고 칸을 눌러 보세요.';
   else if(total > 16) w.textContent = `오릴 구멍이 모두 ${total}개라 시간이 오래 걸려요. 몇 칸을 ‘칠하지 않음’으로 바꿔 손으로 꾸며 보세요.`;
@@ -722,6 +817,8 @@ function updatePlates(){
   w.style.color = total === 0 ? 'var(--muted)' : '';
 }
 function changed(){ schedulePlates(); saveDraft(); $('#submitMsg').textContent = ''; }
+$('#modeThree').onclick = () => { if(state.mode !== 'three'){ state.mode = 'three'; changed(); renderMode(); } };
+$('#modeOne').onclick = () => { if(state.mode !== 'one'){ state.mode = 'one'; changed(); renderMode(); } };
 
 /* ---------- 인쇄용 PDF (A4 210×297mm, 2쪽) ---------- */
 const A4W = 210, A4H = 297, CW = CARD.l.w, CH = CARD.l.h, MX = (A4W-CW)/2; // 판은 실제 크기 153×104mm, 좌우 28.5mm 여백
@@ -760,7 +857,7 @@ function pageHeader(ctx, d, pg, P){
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
   ctx.fillStyle = '#1d1b21'; ctx.font = `700 ${5.4*P}px ${FONT}`; ctx.fillText(d.n, MX*P, 15*P);
   ctx.fillStyle = '#555'; ctx.font = `400 ${3.3*P}px ${FONT}`;
-  const t = `CMY 스텐실 엽서 · ${TPL[d.t].name} · ${pg}/2쪽`; ctx.fillText(t, (A4W-MX)*P - ctx.measureText(t).width, 15*P);
+  const t = `CMY 스텐실 엽서 · ${TPL[d.t].name} · ${d.mode === 'one' ? '판 1장 + 테이프 · ' : ''}${pg}/2쪽`; ctx.fillText(t, (A4W-MX)*P - ctx.measureText(t).width, 15*P);
   ctx.fillStyle = '#ffe100'; ctx.fillRect(MX*P, 18*P, CW/3*P, 1*P);
   ctx.fillStyle = '#e6007e'; ctx.fillRect((MX+CW/3)*P, 18*P, CW/3*P, 1*P);
   ctx.fillStyle = '#00a0e1'; ctx.fillRect((MX+CW*2/3)*P, 18*P, CW/3*P, 1*P);
@@ -770,7 +867,73 @@ function pageFooter(ctx, lines, P){
   ctx.strokeStyle = '#bbb'; ctx.lineWidth = 0.2*P; ctx.beginPath(); ctx.moveTo(MX*P, 261*P); ctx.lineTo((A4W-MX)*P, 261*P); ctx.stroke();
   lines.forEach((l,i) => { ctx.fillStyle = l.c || '#333'; ctx.font = `${l.b?700:400} ${3.0*P}px ${FONT}`; ctx.fillText(l.t, MX*P, (266 + i*4.4)*P); });
 }
+function wrapText(ctx, text, maxW){ // 쉼표·공백에서 줄을 나눔
+  const parts = text.match(/[^ ,]+[ ,]*/g) || [text], lines = []; let cur = '';
+  for(const w of parts){ if(cur && ctx.measureText(cur + w).width > maxW){ lines.push(cur.trimEnd()); cur = w.trimStart(); } else cur += w; }
+  if(cur) lines.push(cur); return lines;
+}
+function buildPagesOne(d){
+  const P = PXP, sep = separate(d, P), portrait = d.o === 'p';
+  const sub = portrait ? '세로 엽서 · 왼쪽이 엽서 위쪽' : '회색 칸을 모두 오려내세요';
+  const foot1 = [
+    {t:'· 투명 파일을 ‘전체 판’ 위에 대고 회색 칸을 모두 오려요. 판은 이 1장만 있으면 돼요.'},
+    {t:'· 둥근 테두리선을 따라 자르고, 엽서에 맞춰 놓은 뒤 네 모서리를 마스킹테이프로 붙여요.'},
+    {t:'· 세 가지 색을 다 찍을 때까지 판을 떼지 않아요. 그래야 색이 딱 맞게 겹쳐요.'},
+    {t:'· 잉크는 화장솜 잉크 패드에서 스펀지로 조금만 묻혀, 신문지에 덜어 낸 뒤 톡톡 찍어요.'},
+    {t:'· 회색 점선 칸과 빈 곳은 다 찍은 뒤 사인펜·색연필로 꾸며요. (장갑·앞치마·신문지 준비)'},
+    {t:'· 노랑+마젠타=빨강 · 노랑+시안=초록 · 마젠타+시안=파랑 · 셋 다=검정', b:1},
+  ];
+  if(sep.info.A.islands) foot1.push({t:'· 빨간 빗금은 오리면 떨어져 나가는 조각이에요. 가는 다리를 남기고 오리세요.', c:'#d1342f'});
+  const [c1,x1] = newPage(P);
+  pageHeader(x1, d, 1, P);
+  placeSlot(x1, plateCanvas(sep,'A','print'), 30, {label:`전체 판 · 칠한 칸을 모두 오리기 (구멍 ${sep.info.A.holes}개)`, sub, frame:'#000'}, portrait, P);
+  placeSlot(x1, previewCanvas(sep, null, {r:2.8, rot: portrait ? Math.PI/2 : 0}), 146, {label:'완성 예상 모습 (오리지 마세요)', sub: portrait ? '숫자는 칸 번호 · 왼쪽이 위' : '숫자는 칸 번호 · 회색 점선 칸은 손으로 꾸미기', frame:'#999'}, portrait, P);
+  pageFooter(x1, foot1, P);
+
+  // 2쪽: 색마다 가릴 칸 안내도
+  const [c2,x2] = newPage(P);
+  pageHeader(x2, d, 2, P);
+  x2.textBaseline = 'alphabetic'; x2.textAlign = 'left';
+  x2.fillStyle = '#1d1b21'; x2.font = `700 ${4.4*P}px ${FONT}`; x2.fillText('찍는 순서 · 빗금 칸은 테이프로 가리고, 열린 칸만 찍어요', MX*P, 28*P);
+  // 범례
+  const lg = (x, y, kind, text) => { const s = 4.2*P;
+    if(kind === 'open'){ x2.fillStyle = '#bfe3f5'; x2.fillRect(x, y, s, s); }
+    else { x2.fillStyle = '#e8e4dc'; x2.fillRect(x, y, s, s); x2.save(); x2.beginPath(); x2.rect(x, y, s, s); x2.clip(); x2.strokeStyle = '#78736a'; x2.lineWidth = 0.55*P;
+      for(let t=-s; t<s*2; t+=1.8*P){ x2.beginPath(); x2.moveTo(x+t, y); x2.lineTo(x+t+s, y+s); x2.stroke(); } x2.restore(); }
+    x2.strokeStyle = '#1d1b21'; x2.lineWidth = 0.25*P; x2.strokeRect(x, y, s, s);
+    x2.fillStyle = '#333'; x2.font = `400 ${3.2*P}px ${FONT}`; x2.fillText(text, x + s + 1.8*P, y + s*0.82); return x2.measureText(text).width + s + 8*P; };
+  let lx = MX*P; lx += lg(lx, 32*P, 'open', '열린 칸: 이 색으로 찍어요'); lg(lx, 32*P, 'tape', '빗금 칸: 포스트잇·마스킹테이프로 가려요');
+  const ord = {Y:'①', M:'②', C:'③'};
+  const block = (c, gx, gy, g, tx, ty, tw) => { // 안내도(g배 크기) + 설명
+    const img = guideCanvas(sep, c, {r:2.4/g}), gw = sep.W/P*g*P, gh = sep.H/P*g*P;
+    x2.drawImage(img, gx, gy, gw, gh);
+    x2.strokeStyle = '#1d1b21'; x2.lineWidth = 0.3*P; roundRectPath(x2, gx, gy, gw, gh, CORNER*g*P); x2.stroke();
+    const ps = sep.pass[c]; let y = ty;
+    x2.textAlign = 'left'; x2.textBaseline = 'alphabetic';
+    x2.fillStyle = `rgb(${INK[c].join(',')})`; x2.beginPath(); x2.arc(tx + 2*P, y - 1.4*P, 2*P, 0, Math.PI*2); x2.fill(); x2.strokeStyle = '#1d1b21'; x2.lineWidth = 0.2*P; x2.stroke();
+    x2.fillStyle = '#1d1b21'; x2.font = `700 ${4.2*P}px ${FONT}`; x2.fillText(`${ord[c]} ${KNAME[c]}(${c}) 찍기`, tx + 5.5*P, y); y += 6.5*P;
+    x2.font = `400 ${3.3*P}px ${FONT}`;
+    const lines = !ps.open.length ? ['이 색이 들어간 칸이 없어요.', '이번 차례는 건너뛰어요.']
+      : [...wrapText(x2, `열린 칸(찍기): ${ps.open.join(', ')}번`, tw), ...(ps.tape.length ? wrapText(x2, `가릴 칸(테이프): ${ps.tape.join(', ')}번`, tw) : ['가릴 칸 없음 · 그대로 찍어요'])];
+    for(const l of lines){ x2.fillStyle = l.startsWith('가릴') ? '#6b665d' : '#1d1b21'; x2.fillText(l, tx, y); y += 5*P; }
+  };
+  if(!portrait){ // 가로 엽서: 안내도 3개를 위아래로, 설명은 오른쪽
+    const g = 0.6, gw = CARD.l.w*g, gh = CARD.l.h*g;
+    CHS.forEach((c, k) => { const gy = 40 + k*73; block(c, MX*P, gy*P, g, (MX+gw+6)*P, (gy+6)*P, (A4W-MX-(MX+gw+6))*P); });
+  } else {      // 세로 엽서: 안내도 3개를 옆으로, 설명은 아래
+    const g = 0.55, gw = CARD.p.w*g, gap = 5, x0 = (A4W - (gw*3 + gap*2))/2;
+    CHS.forEach((c, k) => { const gx = x0 + k*(gw+gap); block(c, gx*P, 42*P, g, gx*P, (42+CARD.p.h*g+9)*P, gw*P); });
+  }
+  pageFooter(x2, [
+    {t:'· 포스트잇이나 마스킹테이프를 구멍보다 조금 크게 잘라, 빗금 칸의 구멍을 덮어요.'},
+    {t:'· 앞 색이 마른 뒤에 테이프를 붙여야 잉크가 묻어나지 않아요.'},
+    {t:'· 한 색을 다 찍으면 테이프를 떼고, 다음 안내도대로 다시 가려요. (판은 그대로 붙여 둬요)'},
+    {t:'· 노랑+마젠타=빨강 · 노랑+시안=초록 · 마젠타+시안=파랑 · 셋 다=검정', b:1},
+  ], P);
+  return [c1, c2];
+}
 function buildPages(d){
+  if(d.mode === 'one') return buildPagesOne(d);
   const P = PXP, sep = separate(d, P), portrait = d.o === 'p';
   const sub = portrait ? '세로 엽서 · 왼쪽이 엽서 위쪽' : '회색 부분을 오려내세요';
   const anyIsl = CHS.some(c => sep.info[c].islands);
@@ -830,7 +993,7 @@ loadDraft();
 $('#nameIn').value = state.n || '';
 renderAll(); updatePlates();
 // 테스트용 훅 (화면에는 영향 없음)
-window.__cmy = { get state(){ return state; }, set state(v){ state = v; }, separate, buildPages, refCells, renderAll, updatePlates, get sep(){ return lastSep; }, get view(){ return view; } };
+window.__cmy = { get state(){ return state; }, set state(v){ state = v; }, separate, buildPages, renderMode, refCells, renderAll, updatePlates, get sep(){ return lastSep; }, get view(){ return view; } };
 })();
 </script>
 </body>
