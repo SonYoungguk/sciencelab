@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빛의 3원색 맞추기</title>
+<link rel="icon" href="data:,">
+<style>
+/* 화면 자체는 무채색으로 둬서 색을 비교하는 눈을 방해하지 않는다. 색은 오직 빛에만 쓴다. */
+:root {
+  --bg: #1b1b1b; --panel: #272727; --line: #454545; --text: #f3f3f3; --dim: #b4b4b4;
+  --r: #ff4a42; --g: #2fdc58; --b: #5a86ff;
+  color-scheme: dark;
+  font-family: Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; word-break: keep-all; }
+main { max-width: 960px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 1.75rem; line-height: 1.25; margin: 0 0 8px; letter-spacing: -.02em; }
+h2 { font-size: 1.1rem; margin: 32px 0 8px; }
+.lead { color: var(--dim); margin: 0 0 24px; }
+.narrow { max-width: 420px; margin: 0 auto; padding-top: 3vh; }
+.error { color: #ffb3a8; margin: 8px 0; }
+.error:empty { display: none; }
+
+button { font: inherit; font-weight: 600; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; min-height: 44px; padding: 8px 18px; cursor: pointer; touch-action: manipulation; }
+button:hover { border-color: var(--dim); }
+button:disabled { opacity: .5; cursor: default; }
+.primary { background: #f3f3f3; color: #151515; border-color: #f3f3f3; font-size: 1.1rem; min-height: 52px; width: 100%; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+label { display: block; margin-bottom: 16px; font-weight: 600; }
+input { display: block; width: 100%; margin-top: 6px; font: inherit; font-size: 1.1rem; color: var(--text); background: #111;
+  border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+input::placeholder { color: #8a8a8a; }
+.code { font-size: 2rem; font-weight: 700; letter-spacing: .3em; }
+.quiet { display: block; text-align: center; color: var(--dim); margin-top: 20px; padding: 10px; }
+
+/* 겹친 빛: screen 혼합은 실제 빛의 덧셈과 같은 결과를 낸다 */
+.venn { position: relative; aspect-ratio: 1; background: #000; isolation: isolate; border-radius: 12px; overflow: hidden; }
+.venn i { position: absolute; width: 54%; aspect-ratio: 1; border-radius: 50%; mix-blend-mode: screen; }
+.venn i:nth-child(1) { left: 23%; top: 10%; background: #f00; }
+.venn i:nth-child(2) { left: 9%; top: 35%; background: #0f0; }
+.venn i:nth-child(3) { left: 37%; top: 35%; background: #00f; }
+.hero { width: 190px; margin: 0 auto 24px; background: var(--bg); }
+
+.bar { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; min-height: 32px; }
+.bar strong { font-size: 1.15rem; white-space: nowrap; }
+.bar span { white-space: nowrap; min-width: 6.5em; text-align: right; }
+#steps { display: flex; flex: 1; gap: 4px; list-style: none; padding: 0; margin: 0; }
+#steps li { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+#steps .done { background: #9a9a9a; }
+#steps .now { background: #fff; }
+
+.stage { display: grid; grid-template-columns: 1fr 210px; gap: 16px; align-items: start; }
+.screen { display: grid; grid-template-columns: 1fr 1fr; height: 250px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+.screen > div { display: flex; align-items: flex-end; padding: 10px; }
+.screen > div:last-child { justify-content: flex-end; }
+.screen span { background: rgb(0 0 0 / .72); padding: 3px 10px; border-radius: 6px; font-size: .9rem; }
+.mix { margin: 0; }
+.mix figcaption { color: var(--dim); font-size: .82rem; margin-top: 6px; text-align: center; }
+
+.dials { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 22px auto 16px; max-width: 640px; }
+.dial { --level: 0; text-align: center; min-width: 0; }
+.dial.r { --c: var(--r); } .dial.g { --c: var(--g); } .dial.b { --c: var(--b); }
+.knob { position: relative; width: min(100%, 160px); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; touch-action: none; cursor: grab;
+  user-select: none; -webkit-user-select: none;
+  background: radial-gradient(closest-side, var(--panel) 80%, transparent 81%),
+    conic-gradient(from 225deg, var(--c) calc(var(--level) * 270deg), var(--line) 0 270deg, transparent 0); }
+.knob:active { cursor: grabbing; }
+.arm { position: absolute; left: 50%; bottom: 50%; width: 10%; height: 44%; margin-left: -5%; transform-origin: 50% 100%;
+  transform: rotate(calc(-135deg + var(--level) * 270deg)); background: linear-gradient(#8d8d8d 55%, transparent 55%); border-radius: 5px; pointer-events: none; }
+.arm::before { content: ""; position: absolute; left: 50%; top: -12%; width: 240%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%;
+  background: var(--c); border: 3px solid #f3f3f3; }
+output { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.5rem; font-weight: 700; pointer-events: none; }
+.fine { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 8px; }
+.fine b { white-space: nowrap; }
+.fine button { width: 44px; padding: 0; font-size: 1.3rem; user-select: none; -webkit-user-select: none; }
+.locked .knob { cursor: default; }
+
+.action { max-width: 480px; margin: 0 auto; }
+dialog { width: min(420px, calc(100% - 32px)); padding: 24px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+dialog::backdrop { background: rgb(0 0 0 / .75); }
+dialog h2 { font-size: 1.4rem; line-height: 1.35; margin: 0 0 12px; }
+dialog ul { margin: 0 0 24px; padding-left: 1.2em; font-size: 1.05rem; }
+dialog li { margin-bottom: 8px; }
+button.hint { display: block; margin: 12px auto 0; }
+p.hint { text-align: center; font-size: 1.1rem; font-weight: 700; margin: 12px 0 0; }
+p.hint:empty { display: none; }
+.score { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin: 0; }
+.score b { font-size: 2.6rem; line-height: 1.2; letter-spacing: -.03em; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 16px; }
+th, td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--line); }
+th { font-weight: 500; color: var(--dim); }
+tbody th { text-align: left; }
+
+.final { font-size: 4rem; margin: 0; }
+.board { list-style: none; margin: 0 0 24px; padding: 0; }
+.board li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.board .rank { width: 2em; font-weight: 700; text-align: center; }
+.board .name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.board .progress { color: var(--dim); font-size: .9rem; white-space: nowrap; }
+.board .avg { min-width: 4em; text-align: right; font-weight: 700; }
+.board .playing .avg { color: var(--dim); font-weight: 500; }
+.board .me { background: #f3f3f3; color: #151515; border-radius: 8px; }
+.remove { font-size: .85rem; padding: 4px 10px; font-weight: 500; color: var(--dim); }
+
+.teacher { display: grid; grid-template-columns: 300px 1fr; gap: 40px; padding-top: 16px; }
+.teacher aside p { margin: 0; color: var(--dim); }
+.teacher .address { color: var(--text); font-size: 1.45rem; font-weight: 700; margin-bottom: 20px; overflow-wrap: anywhere; }
+.teacher .bigcode { color: var(--text); font-size: 6rem; line-height: 1.1; font-weight: 800; }
+.teacher aside button { margin: 20px 0 8px; }
+.teacher .board { font-size: 1.2rem; }
+
+.music { display: block; margin: 0 0 8px auto; font-size: .9rem; font-weight: 500; color: var(--dim); }
+.guide { font-size: 1.3rem; font-weight: 700; line-height: 1.4; margin: 0 0 14px; } /* 두 줄 자리를 잡아 둬서 돌리는 중에 레버가 움직이지 않는다 */
+.tutorial .guide { min-height: 2.8em; }
+#play:not(.tutorial) .guide { font-size: 1.05rem; margin-bottom: 10px; }
+.tutorial #target, .tutorial .screen span { display: none; }
+.tutorial .screen { grid-template-columns: 1fr; }
+.dial.off { opacity: .3; }
+
+@media (max-width: 720px) {
+  .stage, .teacher { grid-template-columns: 1fr; }
+  .teacher { gap: 28px; }
+  .mix { display: none; }
+  .tutorial .stage { grid-template-columns: 1fr 1fr; }
+  .tutorial .mix { display: block; }
+  .tutorial .screen { height: auto; aspect-ratio: 1; }
+  .screen { height: 210px; }
+  .dials { gap: 8px; }
+  .fine { flex-wrap: wrap; gap: 6px; }
+  .fine b { order: -1; width: 100%; }
+}
+</style>
+</head>
+<body>
+<main>
+  <button id="music" class="music"></button>
+  <section id="join" class="narrow" hidden>
+    <div class="venn hero" aria-hidden="true"><i></i><i></i><i></i></div>
+    <h1>빛의 3원색 맞추기</h1>
+    <p class="lead">빨강, 초록, 파랑 빛을 섞어 제시된 색을 만들어 보세요.</p>
+    <form id="joinForm">
+      <label>방 코드
+        <input id="code" class="code" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required placeholder="0000">
+      </label>
+      <label>이름
+        <input id="name" maxlength="12" autocomplete="off" required placeholder="순위표에 보일 이름">
+      </label>
+      <p class="error" role="alert"></p>
+      <button class="primary">입장하기</button>
+    </form>
+    <a class="quiet" href="#teacher">선생님이신가요? 방 만들기</a>
+  </section>
+
+  <section id="play" hidden>
+    <header class="bar">
+      <strong id="roundText"></strong>
+      <ol id="steps" aria-hidden="true"></ol>
+      <span id="avgText"></span>
+    </header>
+    <p id="guide" class="guide" role="status" hidden></p>
+    <div class="stage">
+      <div class="screen">
+        <div id="target"><span>제시된 색</span></div>
+        <div id="mine"><span>내가 만든 색</span></div>
+      </div>
+      <figure class="mix">
+        <div class="venn" id="venn" aria-hidden="true"><i></i><i></i><i></i></div>
+        <figcaption id="mixNote">세 빛이 겹친 가운데가 내 색이에요</figcaption>
+      </figure>
+    </div>
+    <div class="dials" id="dials"></div>
+    <div class="action">
+      <button class="primary" id="tutorialNext" hidden></button>
+      <button class="primary" id="submit">제출</button>
+      <button class="hint" id="hintButton" hidden>힌트 보기</button>
+      <p class="hint" id="hintText" role="status"></p>
+      <div id="result" hidden>
+        <p class="score" role="status"><b id="scoreText"></b><span id="scoreNote"></span></p>
+        <table>
+          <thead><tr><td></td><th>빨강 R</th><th>초록 G</th><th>파랑 B</th></tr></thead>
+          <tbody id="compare"></tbody>
+        </table>
+        <button class="primary" id="next"></button>
+      </div>
+      <p class="error" role="alert"></p>
+    </div>
+  </section>
+
+  <section id="end" class="narrow" hidden>
+    <p class="lead" id="endName"></p>
+    <h1 class="final" id="finalScore"></h1>
+    <p class="lead" id="finalRank" role="status"></p>
+    <h2>우리 반 순위</h2>
+    <ol class="board" id="board"></ol>
+    <button id="leave">다른 방에 입장하기</button>
+  </section>
+  <section id="create" class="narrow" hidden>
+    <div class="venn hero" aria-hidden="true"><i></i><i></i><i></i></div>
+    <h1>학급 방 만들기</h1>
+    <p class="lead">방을 만들면 4자리 코드가 나와요. 학생들은 그 코드로 입장합니다.</p>
+    <button class="primary" data-create>방 만들기</button>
+    <p class="error" role="alert"></p>
+  </section>
+  <section id="room" class="teacher" hidden>
+    <aside>
+      <p>접속 주소 (빛의 3원색 맞추기)</p>
+      <p class="address" id="address"></p>
+      <p>방 코드</p>
+      <p class="bigcode" id="roomCode"></p>
+      <p id="count" role="status"></p>
+      <button id="newRoom">새 방 만들기</button>
+      <p class="error" role="alert"></p>
+    </aside>
+    <div>
+      <h1>실시간 순위</h1>
+      <p class="lead" id="empty">아직 입장한 학생이 없어요. 주소와 코드를 알려 주세요.</p>
+      <ol class="board" id="teacherBoard"></ol>
+    </div>
+  </section>
+  <dialog id="notice" aria-labelledby="noticeTitle">
+    <h2 id="noticeTitle"></h2>
+    <ul id="noticeList"></ul>
+    <form method="dialog"><button class="primary" id="noticeButton"></button></form>
+  </dialog>
+</main>
+<script type="module">
+// ---------- 게임 규칙 ----------
+// 게임 규칙: 색 만들기, 채점, 순위
+const ROUNDS = 10;
+const TWO_LIGHT_ROUNDS = 6; // 처음 몇 판을 두 빛 문제로 낼지
+
+const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const round1 = (n) => Math.round(n * 10) / 10;
+
+const isColor = (c) =>
+  Array.isArray(c) && c.length === 3 && c.every((v) => Number.isInteger(v) && v >= 0 && v <= 255);
+
+// 똑같으면 100%, 그 문제에서 가능한 가장 먼 색이면 0%.
+// 두 빛 문제에서는 잠긴 빛(목표값 0)을 빼고 계산해야 점수가 후해지지 않는다.
+function score(target, guess) {
+  const used = target.map((v) => v > 0);
+  const farthest = Math.hypot(...target.map((v, i) => (used[i] ? Math.max(v, 255 - v) : 0)));
+  return round1(100 * (1 - distance(target, guess.map((v, i) => (used[i] ? v : 0))) / farthest));
+}
+
+// 앞의 6판은 두 빛만(세 가지 짝을 두 번씩), 뒤의 4판은 세 빛을 모두 쓴다.
+// 값이 0이면 "안 쓰는 빛"이라는 뜻이므로, 쓰는 빛은 항상 40 이상이다.
+function makeColors(rand = Math.random) {
+  const colors = [];
+  for (let i = 0; i < ROUNDS; i++) {
+    const unused = i < TWO_LIGHT_ROUNDS ? i % 3 : -1;
+    let c;
+    do {
+      c = [0, 1, 2].map((ch) => (ch === unused ? 0 : 40 + Math.floor(rand() * 216)));
+    } while (Math.max(...c) < 130 || colors.some((o) => distance(o, c) <= 60));
+    colors.push(c);
+  }
+  return colors;
+}
+
+// 학생마다 순서를 섞되, 두 빛 문제가 항상 먼저 나온다.
+const makeOrder = (rand = Math.random) => [
+  ...shuffle(TWO_LIGHT_ROUNDS, rand),
+  ...shuffle(ROUNDS - TWO_LIGHT_ROUNDS, rand).map((i) => i + TWO_LIGHT_ROUNDS),
+];
+
+function shuffle(n, rand = Math.random) {
+  const a = Array.from({ length: n }, (_, i) => i);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const average = (scores) =>
+  scores.length ? round1(scores.reduce((s, v) => s + v, 0) / scores.length) : 0;
+
+// 다 끝낸 사람만 순위를 받고, 진행 중인 사람은 그 아래에 진행 순으로 놓는다. 동점은 같은 순위.
+function ranking(players) {
+  const rows = players.map((p) => ({
+    id: p.id, name: p.name, done: p.scores.length, average: average(p.scores),
+    finished: p.scores.length >= ROUNDS, rank: null,
+  }));
+  const finished = rows.filter((r) => r.finished).sort((a, b) => b.average - a.average);
+  finished.forEach((r, i) => {
+    r.rank = i && finished[i - 1].average === r.average ? finished[i - 1].rank : i + 1;
+  });
+  const playing = rows.filter((r) => !r.finished).sort((a, b) => b.done - a.done);
+  return [...finished, ...playing];
+}
+
+// ---------- Firebase ----------
+// 웹용 설정값은 비밀번호가 아니라 공개되어도 되는 값이다. 접근 제한은 데이터베이스 규칙이 맡는다.
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyBNFLltHdpavDxDpPc5GCkrVZivKzM6nSg',
+  authDomain: 'rgb-light-game-196f6.firebaseapp.com',
+  databaseURL: 'https://rgb-light-game-196f6-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'rgb-light-game-196f6',
+  appId: '1:36460963356:web:6042d92d688d047f1da1d9',
+};
+const SDK = 'https://www.gstatic.com/firebasejs/13.5.1/';
+const fail = (status, message) => Object.assign(new Error(message), { status });
+const denied = (e) => /permission.denied/i.test(`${e.code} ${e.message}`);
+
+// 교사와 학생은 같은 브라우저에서도 서로 다른 익명 사용자로 접속한다.
+let sdkPromise;
+function connect(role) {
+  if (!FIREBASE_CONFIG.databaseURL) return Promise.reject(fail(503, '아직 온라인 설정이 끝나지 않았어요.'));
+  sdkPromise ??= Promise.all(['app', 'auth', 'database'].map((m) => import(`${SDK}firebase-${m}.js`)));
+  return sdkPromise.then(async ([app, auth, db]) => {
+    const existing = app.getApps().find((a) => a.name === role);
+    const instance = existing ?? app.initializeApp(FIREBASE_CONFIG, role);
+    const a = auth.getAuth(instance), d = db.getDatabase(instance);
+    await a.authStateReady();
+    if (!a.currentUser) await auth.signInAnonymously(a);
+    const at = (path) => db.ref(d, path);
+    return { ...db, at, uid: a.currentUser.uid, signOut: () => auth.signOut(a) };
+  }).catch((e) => {
+    if (e.status) throw e;
+    console.error(e);
+    sdkPromise = undefined;
+    throw fail(0, '게임 서버에 연결할 수 없어요. 인터넷을 확인하고 다시 눌러 주세요.');
+  });
+}
+
+const scoresOf = (p) => Object.values(p?.scores ?? {});
+const playersOf = (room) => Object.entries(room.players ?? {})
+  .sort(([, a], [, b]) => a.joined - b.joined)
+  .map(([id, p]) => ({ id, name: p.name, scores: scoresOf(p) }));
+
+// 학생 번호에서 순서를 계산하므로 새로고침해도 문제 순서가 같다.
+function seeded(text) {
+  let h = 2166136261;
+  for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => {
+    h = (h + 0x6d2b79f5) | 0;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+async function loadRoom(fb, code) {
+  code = String(code ?? '').trim();
+  const room = /^[0-9]{4}$/.test(code) && (await fb.get(fb.at(`rooms/${code}`))).val();
+  if (!room) throw fail(404, '그 코드의 방이 없어요. 코드를 다시 확인해 주세요.');
+  return room;
+}
+function stateOf(fb, code, room) {
+  const p = room.players?.[fb.uid];
+  if (!p) throw fail(401, '다시 입장해 주세요.');
+  const scores = scoresOf(p), order = makeOrder(seeded(fb.uid + code));
+  return {
+    code, id: fb.uid, name: p.name, token: fb.uid + code, rounds: ROUNDS, round: scores.length,
+    average: average(scores), target: room.colors[order[scores.length]] ?? null,
+  };
+}
+
+const api = {
+  async join({ code, name }) {
+    code = String(code).trim();
+    name = String(name).replace(/\s+/g, ' ').trim();
+    if (!name || [...name].length > 12) throw fail(400, '이름은 1~12글자로 적어 주세요.');
+    const fb = await connect('student');
+    let room = await loadRoom(fb, code);
+    if (!room.players?.[fb.uid]) {
+      if (playersOf(room).some((p) => p.name === name)) throw fail(409, '이미 있는 이름이에요. 다른 이름을 써 주세요.');
+      await fb.set(fb.at(`rooms/${code}/players/${fb.uid}`), { name, joined: fb.serverTimestamp() });
+      room = await loadRoom(fb, code);
+    }
+    return stateOf(fb, code, room);
+  },
+  async state({ code }) {
+    const fb = await connect('student');
+    return stateOf(fb, code, await loadRoom(fb, code));
+  },
+  async submit({ code, round, guess }) {
+    const fb = await connect('student');
+    const result = score(state.target, guess);
+    try { await fb.set(fb.at(`rooms/${code}/players/${fb.uid}/scores/${round}`), result); }
+    catch (e) {
+      if (!denied(e)) throw e;
+      stateOf(fb, code, await loadRoom(fb, code)); // 내보내졌거나 방이 닫혔으면 여기서 알려 준다
+      throw fail(409, '이미 제출한 문제예요.');
+    }
+    return { score: result, target: state.target, next: stateOf(fb, code, await loadRoom(fb, code)) };
+  },
+};
+async function call(name, body) {
+  // 연결이 느리면 기다리는 중이라고 알린다. 다시 연결되면 저절로 이어진다.
+  const box = document.querySelector('main > section:not([hidden]) .error');
+  const slow = setTimeout(() => { if (box) box.textContent = '인터넷 연결을 기다리는 중이에요…'; }, 4000);
+  try { return await api[name](body); }
+  catch (e) {
+    if (e.status !== undefined) throw e;
+    console.error(e);
+    throw fail(0, '인터넷 연결이 불안정해요. 잠시 뒤 다시 눌러 주세요.');
+  } finally { clearTimeout(slow); }
+}
+function watchBoard(role, code, onData) {
+  let stop, closed = false;
+  connect(role).then((fb) => {
+    if (closed) return;
+    stop = fb.onValue(fb.at(`rooms/${code}`), (snap) => {
+      const room = snap.val();
+      onData(room && { rounds: ROUNDS, players: ranking(playersOf(room)) });
+    }, () => onData(null));
+  }).catch((e) => console.error(e));
+  return { close() { closed = true; stop?.(); } };
+}
+
+// ---------- 음악 ----------
+// 배경음악: 음원 파일 없이 브라우저가 직접 연주한다. (저작권 걱정 없음, 인터넷 불필요)
+const BEAT = 60 / 96, BAR = BEAT * 4;
+const CHORDS = [ // 베이스음, 화음 (MIDI 번호)
+  [36, [60, 64, 67, 71]], [33, [57, 60, 64, 67]], [41, [57, 60, 65, 69]], [43, [59, 62, 67, 69]],
+  [40, [59, 62, 64, 67]], [33, [57, 60, 64, 67]], [38, [57, 60, 62, 65]], [43, [59, 62, 65, 67]],
+];
+const MELODY = [ // 두 번째 바퀴마다 나오는 가락: [박, 음]
+  [[0, 79], [1.5, 76], [3, 74]], [[0, 72], [2, 76]], [[0, 77], [1.5, 76], [3, 72]], [[0, 74]],
+  [[0, 79], [1.5, 83], [3, 79]], [[0, 76], [2, 72]], [[0, 74], [1.5, 77], [3, 76]], [[0, 74]],
+];
+const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+let ctx, out, bar = 0, nextBar = 0, playing = false;
+
+function tone(type, note, at, length, volume, attack) {
+  const osc = ctx.createOscillator(), gain = ctx.createGain();
+  osc.type = type; osc.frequency.value = hz(note);
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(volume, at + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  osc.connect(gain).connect(out);
+  osc.start(at); osc.stop(at + length);
+}
+function playBar(n, at) {
+  const [bass, chord] = CHORDS[n % 8];
+  chord.forEach((c) => tone('triangle', c, at, BAR * 1.15, 0.05, 0.5));
+  tone('sine', bass + 12, at, BEAT * 1.8, 0.2, 0.02);
+  tone('sine', bass + 12, at + BEAT * 2.5, BEAT * 1.4, 0.14, 0.02);
+  [0, 1, 2, 3, 2, 1, 2, 3].forEach((c, i) => tone('triangle', chord[c] + 12, at + i * BEAT / 2, 0.45, i % 2 ? 0.045 : 0.07, 0.008));
+  if (n % 16 >= 8) for (const [beat, note] of MELODY[n % 8]) tone('sine', note, at + beat * BEAT, BEAT * 1.6, 0.11, 0.02);
+}
+function schedule() {
+  if (!playing || ctx.state !== 'running') return;
+  if (nextBar < ctx.currentTime) nextBar = ctx.currentTime + 0.1;
+  while (nextBar < ctx.currentTime + 2.5) { playBar(bar++, nextBar); nextBar += BAR; }
+}
+
+// 브라우저는 사용자가 화면을 한 번 누른 뒤에만 소리를 허용한다.
+function musicButton(button, { on, pauseWhenHidden = false }) {
+  const saved = localStorage.getItem('rgbMusic');
+  let want = saved ? saved === 'on' : on;
+  const apply = () => {
+    button.textContent = want ? '음악 끄기' : '음악 켜기';
+    playing = want && !(pauseWhenHidden && document.hidden);
+    if (!playing) { ctx?.suspend(); return; }
+    if (!ctx) {
+      ctx = new AudioContext();
+      const filter = ctx.createBiquadFilter(), master = ctx.createGain();
+      filter.type = 'lowpass'; filter.frequency.value = 2600;
+      master.gain.value = 1.5;
+      out = filter; filter.connect(master).connect(ctx.destination);
+      setInterval(schedule, 200);
+    }
+    ctx.resume().then(schedule);
+  };
+  button.onclick = () => {
+    want = !want;
+    localStorage.setItem('rgbMusic', want ? 'on' : 'off');
+    apply();
+  };
+  button.textContent = want ? '음악 끄기' : '음악 켜기';
+  document.addEventListener('click', (e) => { if (want && !playing && !button.contains(e.target)) apply(); });
+  if (pauseWhenHidden) document.addEventListener('visibilitychange', () => { if (ctx) apply(); });
+}
+
+// ---------- 화면 공통 ----------
+const $ = (s) => document.querySelector(s);
+
+const show = (id) => document.querySelectorAll('main > section').forEach((s) => { s.hidden = s.id !== id; });
+const percent = (n) => `${n.toFixed(1)}%`;
+
+const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+
+function drawBoard(list, { players, rounds }, { me, onRemove } = {}) {
+  list.replaceChildren(...players.map((p) => {
+    const li = el('li', [p.finished ? '' : 'playing', p.id === me ? 'me' : ''].join(' ').trim(), '');
+    li.append(
+      el('span', 'rank', p.rank ? `${p.rank}` : '–'),
+      el('span', 'name', p.name),
+      el('span', 'progress', p.finished ? '' : `${p.done}/${rounds} 푸는 중`),
+      el('span', 'avg', p.done ? percent(p.average) : ''),
+    );
+    if (onRemove) {
+      const b = el('button', 'remove', '내보내기');
+      b.setAttribute('aria-label', `${p.name} 내보내기`);
+      b.onclick = () => onRemove(p);
+      li.append(b);
+    }
+    return li;
+  }));
+}
+
+// ---------- 교사 화면 ----------
+function startTeacher() {
+  let code = localStorage.getItem('rgbTeacher'), board;
+  const error = (msg) => document.querySelectorAll('.error').forEach((e) => { e.textContent = msg; });
+  const guard = async (work) => {
+    error('');
+    try { await work(); } catch (e) { if (!e.status) console.error(e); error(e.status === undefined ? '연결이 불안정해요. 다시 눌러 주세요.' : e.message); }
+  };
+
+  const create = () => guard(async () => {
+    const buttons = document.querySelectorAll('[data-create], #newRoom');
+    buttons.forEach((b) => { b.disabled = true; });
+    try {
+      const fb = await connect('teacher');
+      const old = code;
+      for (let tries = 0; ; tries++) {
+        const next = String(1000 + Math.floor(Math.random() * 9000));
+        try {
+          await fb.set(fb.at(`rooms/${next}`), { owner: fb.uid, created: fb.serverTimestamp(), colors: makeColors() });
+          code = next;
+          break;
+        } catch (e) { if (!denied(e) || tries >= 9) throw e; } // 쓰고 있는 코드면 다른 코드로
+      }
+      localStorage.setItem('rgbTeacher', code);
+      board?.close();
+      if (old) await fb.remove(fb.at(`rooms/${old}`)).catch(() => {}); // 지난 방의 이름과 점수는 남기지 않는다
+      open();
+    } finally { buttons.forEach((b) => { b.disabled = false; }); }
+  });
+
+  function open() {
+    $('#roomCode').textContent = code;
+    const hub = location.pathname.replace(/sims\/[^/]*$/, '').replace(/\/$/, '');
+    $('#address').textContent = location.host + hub;
+    board?.close();
+    board = watchBoard('teacher', code, (data) => {
+      if (!data) { localStorage.removeItem('rgbTeacher'); code = null; board.close(); return show('create'); }
+      const n = data.players.length;
+      $('#empty').hidden = n > 0;
+      $('#count').textContent = `${n}명 입장, ${data.players.filter((p) => p.finished).length}명 완료`;
+      drawBoard($('#teacherBoard'), data, {
+        onRemove: (p) => {
+          if (!confirm(`${p.name} 학생을 내보낼까요? 점수도 지워집니다.`)) return;
+          guard(async () => { const fb = await connect('teacher'); await fb.remove(fb.at(`rooms/${code}/players/${p.id}`)); });
+        },
+      });
+    });
+    show('room');
+  }
+
+  $('[data-create]').onclick = create;
+  $('#newRoom').onclick = () => { if (confirm('새 방을 만들까요? 지금 방은 닫히고 이름과 점수가 지워집니다.')) create(); };
+  if (code) open(); else show('create');
+}
+
+// ---------- 학생 화면 ----------
+
+const CHANNELS = [
+  { key: 'r', name: '빨강', letter: 'R' }, { key: 'g', name: '초록', letter: 'G' }, { key: 'b', name: '파랑', letter: 'B' },
+];
+const HINT_SECONDS = 30; // 세 빛 문제에서 이 시간이 지나면 힌트 버튼이 열린다
+const SWEEP = 270; // 레버가 도는 각도
+// 본 게임 전에 두 빛씩 섞어 보는 연습. use는 사용할 레버 번호.
+const TUTORIAL = [
+  { use: [0, 1], ask: '빨강과 초록 레버를 끝까지 돌려 보세요. 무슨 색이 될까요?', answer: '빨강 + 초록 = 노랑' },
+  { use: [0, 2], ask: '이번에는 빨강과 파랑을 끝까지 돌려 보세요.', answer: '빨강 + 파랑 = 자홍(마젠타)' },
+  { use: [1, 2], ask: '마지막으로 초록과 파랑을 끝까지 돌려 보세요.', answer: '초록 + 파랑 = 청록(사이안)' },
+];
+const css = (c) => `rgb(${c.join(' ')})`;
+let session = JSON.parse(localStorage.getItem('rgbPlayer') ?? 'null'); // { code, token }
+let state, source, lesson = null; // lesson: 지금 하는 연습 번호, 본 게임 중에는 null
+const mine = [0, 0, 0];
+let use = [0, 1, 2]; // 지금 쓸 수 있는 레버
+const dials = CHANNELS.map(makeDial);
+
+function setError(section, msg) { $(`#${section} .error`).textContent = msg; }
+
+function makeDial(ch, i) {
+  const box = document.createElement('div');
+  box.className = `dial ${ch.key}`;
+  box.innerHTML = `
+    <div class="knob" role="slider" tabindex="0" aria-label="${ch.name} 빛의 세기" aria-valuemin="0" aria-valuemax="255">
+      <div class="arm"></div><output></output>
+    </div>
+    <div class="fine"><button type="button" aria-label="${ch.name} 1 줄이기">−</button><b>${ch.name} ${ch.letter}</b><button type="button" aria-label="${ch.name} 1 늘리기">+</button></div>`;
+  $('#dials').append(box);
+  const knob = box.querySelector('.knob'), [minus, plus] = box.querySelectorAll('button');
+  let raw = 0, last = null, locked = false;
+  const set = (v) => {
+    raw = Math.min(255, Math.max(0, v));
+    mine[i] = Math.round(raw);
+    box.style.setProperty('--level', mine[i] / 255);
+    knob.setAttribute('aria-valuenow', mine[i]);
+    box.querySelector('output').textContent = mine[i];
+    paint();
+    checkLesson();
+  };
+  const step = (d) => { if (!locked) set(mine[i] + d); };
+  const angle = (e) => {
+    const r = knob.getBoundingClientRect();
+    return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2) * 180 / Math.PI;
+  };
+  knob.onpointerdown = (e) => {
+    if (locked) return;
+    knob.setPointerCapture(e.pointerId); last = angle(e); e.preventDefault(); knob.focus({ preventScroll: true });
+  };
+  // 손가락이 돈 만큼만 움직여서, 잡는 순간 값이 튀지 않는다.
+  knob.onpointermove = (e) => {
+    if (last === null || locked) return;
+    const now = angle(e);
+    set(raw + ((now - last + 540) % 360 - 180) / SWEEP * 255);
+    last = now;
+  };
+  knob.onpointerup = knob.onpointercancel = () => { last = null; };
+  knob.onkeydown = (e) => {
+    const d = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10, Home: -255, End: 255 }[e.key];
+    if (d) { e.preventDefault(); step(d); }
+  };
+  // 누르고 있으면 계속 변한다.
+  for (const [b, d] of [[minus, -1], [plus, 1]]) {
+    let wait, repeat;
+    const stop = () => { clearTimeout(wait); clearInterval(repeat); };
+    b.onpointerdown = () => { stop(); step(d); wait = setTimeout(() => { repeat = setInterval(() => step(d), 45); }, 350); };
+    b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
+    b.onclick = (e) => { if (e.detail === 0) step(d); }; // 키보드로 누른 경우
+    b.oncontextmenu = (e) => e.preventDefault();
+  }
+  return { set, off: (v) => box.classList.toggle('off', v), lock: (v) => { locked = v; last = null; box.classList.toggle('locked', v); knob.setAttribute('aria-disabled', v); minus.disabled = plus.disabled = v; } };
+}
+
+function paint() {
+  $('#mine').style.background = css(mine);
+  [...$('#venn').children].forEach((el, i) => { el.style.background = css(mine.map((v, j) => (i === j ? v : 0))); });
+}
+function showLesson(n) {
+  show('play');
+  $('#play').classList.add('tutorial');
+  lesson = null; // 레버를 0으로 돌리는 동안에는 확인하지 않는다
+  resetDials(TUTORIAL[n].use);
+  lesson = n;
+  $('#roundText').textContent = `연습 ${n + 1} / ${TUTORIAL.length}`;
+  $('#avgText').textContent = '점수 없음';
+  drawSteps(n, TUTORIAL.length);
+  $('#guide').hidden = false;
+  $('#guide').textContent = TUTORIAL[n].ask;
+  $('#mixNote').textContent = '두 빛이 겹친 곳을 보세요';
+  $('#submit').hidden = $('#result').hidden = $('#tutorialNext').hidden = true;
+  setError('play', '');
+}
+function checkLesson() {
+  if (lesson === null || TUTORIAL[lesson].use.some((i) => mine[i] < 245)) return;
+  const n = lesson, last = n === TUTORIAL.length - 1;
+  lesson = null;
+  lock(true);
+  TUTORIAL[n].use.forEach((i) => dials[i].set(255));
+  $('#guide').textContent = `${TUTORIAL[n].answer}${last ? '. 연습 끝! 이제 게임을 시작해요.' : ''}`;
+  $('#tutorialNext').textContent = last ? '게임 시작' : '다음 연습';
+  $('#tutorialNext').hidden = false;
+  $('#tutorialNext').onclick = () => {
+    if (!last) return showLesson(n + 1);
+    localStorage.setItem('rgbTutorial', session.token);
+    showRound();
+  };
+}
+function drawSteps(now, total) {
+  $('#steps').replaceChildren(...Array.from({ length: total }, (_, i) =>
+    Object.assign(document.createElement('li'), { className: i < now ? 'done' : i === now ? 'now' : '' })));
+}
+function lock(v) { dials.forEach((d, i) => d.lock(v || !use.includes(i))); }
+function resetDials(next) {
+  use = next;
+  dials.forEach((d, i) => { d.set(0); d.off(!use.includes(i)); });
+  lock(false);
+}
+
+function showRound() {
+  if (state.round >= state.rounds) return showEnd();
+  if (state.round === 0 && localStorage.getItem('rgbTutorial') !== session.token) return showLesson(0);
+  show('play');
+  $('#play').classList.remove('tutorial');
+  $('#mixNote').textContent = '세 빛이 겹친 가운데가 내 색이에요';
+  $('#tutorialNext').hidden = true;
+  resetDials([0, 1, 2].filter((i) => state.target[i] > 0)); // 목표값 0은 안 쓰는 빛
+  $('#guide').hidden = false;
+  $('#guide').textContent = use.length === 2
+    ? `${CHANNELS[use[0]].name} + ${CHANNELS[use[1]].name}, 두 빛만 섞으세요`
+    : '빨강 + 초록 + 파랑, 세 빛을 모두 섞으세요';
+  $('#target').style.background = css(state.target);
+  $('#roundText').textContent = `${state.round + 1} / ${state.rounds}`;
+  $('#avgText').textContent = state.round ? `평균 ${percent(state.average)}` : '';
+  drawSteps(state.round, state.rounds);
+  $('#result').hidden = true;
+  $('#submit').hidden = false;
+  $('#submit').disabled = false;
+  setError('play', '');
+  closeHint();
+  showNotice(() => { if (use.length === 3) startHintTimer(); });
+}
+
+function row(label, c) {
+  const tr = document.createElement('tr');
+  tr.append(Object.assign(document.createElement('th'), { textContent: label }),
+    ...c.map((v) => Object.assign(document.createElement('td'), { textContent: v })));
+  return tr;
+}
+
+// 가장 많이 차이 나는 빛: [레버 번호, 목표값 - 내 값]
+function biggestGap(target) {
+  const diffs = target.map((v, i) => v - mine[i]);
+  const i = diffs.reduce((m, d, k) => (Math.abs(d) > Math.abs(diffs[m]) ? k : m), 0);
+  return [i, diffs[i]];
+}
+
+// 게임 시작과 세 빛 문제 시작 때 안내창을 띄우고, 닫으면 then을 실행한다.
+function showNotice(then) {
+  const threeSeen = localStorage.getItem('rgbThree') === session.token;
+  let notice;
+  if (use.length === 3 && !threeSeen) {
+    notice = {
+      title: '이제부터 세 개의 빛을 조절해요', button: '계속하기',
+      list: ['빨강, 초록, 파랑 레버를 모두 돌려 색을 맞추세요.',
+        `${HINT_SECONDS}초가 지나면 힌트를 누를 수 있어요. 빛 하나의 숫자를 알려 줘요.`,
+        '힌트는 한 문제에 한 번만 쓸 수 있어요.'],
+    };
+  } else if (state.round === 0 && use.length === 2) {
+    notice = {
+      title: '두 개의 빛으로 시작해요', button: '시작하기',
+      list: [`문제는 모두 ${state.rounds}개예요. 처음에는 빛 두 개만 섞어요.`,
+        '레버를 돌려 왼쪽의 제시된 색과 똑같이 만들고 제출을 누르세요.',
+        '비슷할수록 정답률이 높고, 평균 정답률로 순위를 매겨요.'],
+    };
+  }
+  if (!notice) return then();
+  $('#noticeTitle').textContent = notice.title;
+  $('#noticeList').replaceChildren(...notice.list.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
+  $('#noticeButton').textContent = notice.button;
+  // close 신호는 가려진 탭에서 늦게 올 수 있어서 버튼을 누른 순간 바로 처리한다. (Esc로 닫으면 close로 처리)
+  $('#noticeButton').onclick = $('#notice').onclose = () => {
+    $('#notice').onclose = null;
+    if (!session) return;
+    if (use.length === 3) localStorage.setItem('rgbThree', session.token);
+    then();
+  };
+  $('#notice').showModal();
+}
+
+let hintTimer;
+function closeHint() {
+  clearTimeout(hintTimer);
+  $('#hintButton').hidden = true;
+  $('#hintText').textContent = '';
+}
+function startHintTimer() {
+  closeHint();
+  hintTimer = setTimeout(() => { $('#hintButton').hidden = false; }, HINT_SECONDS * 1000);
+}
+// 가장 많이 틀린 빛 하나의 정답 숫자를 알려 준다. 나머지는 눈으로 맞춘다. 한 문제에 한 번.
+$('#hintButton').onclick = () => {
+  const [i, gap] = biggestGap(state.target);
+  closeHint();
+  $('#hintText').textContent = Math.abs(gap) <= 5
+    ? '거의 똑같아요. 이대로 제출해도 좋아요!'
+    : `힌트: ${CHANNELS[i].name} 빛의 세기는 ${state.target[i]}`;
+};
+
+function resultNote(target) {
+  const [i, gap] = biggestGap(target);
+  if (Math.abs(gap) <= 5) return '거의 똑같은 색이에요!';
+  return `${CHANNELS[i].name} 빛이 ${Math.abs(gap)}만큼 ${gap > 0 ? '모자랐어요' : '많았어요'}.`;
+}
+
+$('#submit').onclick = async () => {
+  $('#submit').disabled = true;
+  lock(true);
+  setError('play', '');
+  try {
+    const r = await call('submit', { ...session, round: state.round, guess: mine });
+    state = r.next;
+    closeHint();
+    $('#scoreText').textContent = percent(r.score);
+    $('#scoreNote').textContent = resultNote(r.target);
+    $('#compare').replaceChildren(row('제시된 색', r.target), row('내 색', mine));
+    $('#avgText').textContent = `평균 ${percent(state.average)}`;
+    $('#next').textContent = state.round >= state.rounds ? '최종 결과 보기' : '다음 색';
+    $('#submit').hidden = true;
+    $('#result').hidden = false;
+    $('#next').focus({ preventScroll: true });
+    $('#result').scrollIntoView({ block: 'nearest' });
+  } catch (e) {
+    if (e.status === 401 || e.status === 404) return leave(e.message);
+    if (e.status === 409) return resume(); // 제출은 됐는데 응답만 놓친 경우
+    lock(false);
+    $('#submit').disabled = false;
+    setError('play', e.message);
+  }
+};
+$('#next').onclick = () => { showRound(); scrollTo(0, 0); };
+
+function showEnd() {
+  show('end');
+  $('#endName').textContent = `${state.name}, ${state.rounds}문제 평균 정답률`;
+  $('#finalScore').textContent = percent(state.average);
+  source?.close();
+  source = watchBoard('student', state.code, (data) => {
+    if (!data) return leave('선생님이 방을 닫았어요.');
+    const me = data.players.find((p) => p.id === state.id);
+    if (!me) return leave('선생님이 방에서 내보냈어요.');
+    const left = data.players.filter((p) => !p.finished).length;
+    $('#finalRank').textContent = left ? `지금까지 ${me.rank}등이에요. 아직 ${left}명이 풀고 있어요.` : `최종 ${me.rank}등이에요!`;
+    drawBoard($('#board'), data, { me: state.id });
+  });
+}
+
+function leave(msg = '') {
+  closeHint();
+  source?.close();
+  localStorage.removeItem('rgbPlayer');
+  session = null;
+  // 같은 기기로 다른 학생이 들어올 수 있도록 익명 사용자를 새로 받는다.
+  connect('student').then((fb) => fb.signOut()).catch(() => {});
+  show('join');
+  setError('join', msg);
+}
+$('#leave').onclick = () => { if (confirm('이 방에서 나갈까요? 기록은 순위표에 남아요.')) leave(); };
+
+$('#joinForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const button = $('#joinForm button');
+  button.disabled = true;
+  setError('join', '');
+  try {
+    state = await call('join', { code: $('#code').value, name: $('#name').value });
+    session = { code: state.code, token: state.token };
+    localStorage.setItem('rgbPlayer', JSON.stringify(session));
+    showRound();
+  } catch (err) { setError('join', err.message); }
+  button.disabled = false;
+};
+
+// 새로고침해도 풀던 문제부터 이어서 한다.
+async function resume() {
+  if (!session) return show('join');
+  try { state = await call('state', session); showRound(); }
+  catch (e) {
+    if (e.status) return leave(e.message);
+    show('join'); setError('join', '서버에 연결할 수 없어요. 새로고침하면 이어서 할 수 있어요.');
+  }
+}
+const isTeacher = location.hash === '#teacher';
+addEventListener('hashchange', () => location.reload());
+// 여러 기기에서 동시에 울리지 않도록 학생 화면은 음악이 꺼진 채로, 교사 화면은 켜진 채로 시작한다.
+musicButton($('#music'), { on: isTeacher, pauseWhenHidden: !isTeacher });
+$('#code').value = new URLSearchParams(location.search).get('code') ?? '';
+if (isTeacher) startTeacher(); else resume();
+</script>
+</body>
+</html>

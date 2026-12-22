@@ -37,6 +37,14 @@
    ```
 5. PR을 검토·머지하면 GitHub Pages에 자동 반영됩니다.
 
+## 빛의 3원색 맞추기 (학급 대항 게임)
+
+- **교사:** 카드를 열고 첫 화면 아래의 "선생님이신가요? 방 만들기"를 누르면 4자리 코드와 실시간 순위가 나옵니다.
+- **학생:** 같은 카드를 열고 코드와 이름(별명 권장)을 입력합니다.
+- 방 코드와 순위는 Firebase Realtime Database(익명 로그인)에 저장됩니다. 새 방을 만들면 이전 방의 이름과 점수는 지워집니다.
+- 접근 규칙은 `firebase/rgb-light-mix.rules.json`에 있습니다. 파일을 고쳐도 자동으로 반영되지 않으니 Firebase 콘솔의 규칙 탭에도 붙여 넣고 게시해야 합니다.
+- 학교망에서 `*.firebasedatabase.app`, `*.googleapis.com`, `www.gstatic.com` 접속이 되어야 합니다.
+
 ## 기술 스택
 
-순수 HTML, CSS, JavaScript. 빌드 도구와 서버가 필요 없습니다.
+순수 HTML, CSS, JavaScript. 빌드 도구와 서버가 필요 없습니다. (빛의 3원색 맞추기만 Firebase를 사용합니다.)

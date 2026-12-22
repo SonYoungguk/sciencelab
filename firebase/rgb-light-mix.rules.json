@@ -1,0 +1,52 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && ((newData.exists() && newData.child('owner').val() === auth.uid && !newData.child('players').exists() && (!data.exists() || data.child('created').val() < now - 86400000)) || (!newData.exists() && data.child('owner').val() === auth.uid))",
+        ".validate": "$code.matches(/^[0-9]{4}$/) && newData.hasChildren(['owner', 'created', 'colors'])",
+        "owner": {
+          ".validate": "newData.val() === auth.uid"
+        },
+        "created": {
+          ".validate": "newData.val() === now"
+        },
+        "colors": {
+          ".validate": "newData.hasChildren(['0', '9'])",
+          "$i": {
+            ".validate": "$i.matches(/^[0-9]$/) && newData.hasChildren(['0', '1', '2'])",
+            "$c": {
+              ".validate": "$c.matches(/^[0-2]$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 255"
+            }
+          }
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && ((auth.uid === $uid && !data.exists() && newData.exists() && !newData.child('scores').exists() && root.child('rooms').child($code).child('owner').exists()) || (data.exists() && !newData.exists() && root.child('rooms').child($code).child('owner').val() === auth.uid))",
+            ".validate": "newData.hasChildren(['name', 'joined'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+            },
+            "joined": {
+              ".validate": "newData.val() === now"
+            },
+            "scores": {
+              "$i": {
+                ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists() && data.parent().parent().child('name').exists() && ($i === '0' || ($i === '1' && data.parent().hasChild('0')) || ($i === '2' && data.parent().hasChild('1')) || ($i === '3' && data.parent().hasChild('2')) || ($i === '4' && data.parent().hasChild('3')) || ($i === '5' && data.parent().hasChild('4')) || ($i === '6' && data.parent().hasChild('5')) || ($i === '7' && data.parent().hasChild('6')) || ($i === '8' && data.parent().hasChild('7')) || ($i === '9' && data.parent().hasChild('8')))",
+                ".validate": "$i.matches(/^[0-9]$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
